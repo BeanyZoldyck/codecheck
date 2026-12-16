@@ -1,0 +1,158 @@
+#!/usr/bin/env python3
+"""codecheck - ask an LLM whether a single source file is correct. Prints YES or NO.
+
+Exit codes: 0 = YES, 1 = NO, 2 = error.
+"""
+import argparse
+import hashlib
+import json
+import os
+import re
+import sys
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+DEFAULT_MODEL = os.environ.get("CODECHECK_MODEL", "google/gemini-4-hydrogen")
+ENV_FILE = Path(os.environ.get("CODECHECK_ENV", "~/magichour/vl/.env")).expanduser()
+CACHE_DIR = Path(os.environ.get("XDG_CACHE_HOME", "~/.cache")).expanduser() / "codecheck"
+API_URL = "https://openrouter.ai/api/v1/chat/completions"
+MAX_BYTES = 200_000
+PROMPT_VERSION = "1"  # bump to invalidate cached verdicts when the prompt changes
+
+SYSTEM_PROMPT = """You are a strict code correctness judge. You are given one source file.
+Decide whether the code is CORRECT:
+- it would parse/compile and run without errors for its intended use;
+- every function/class/script does what its name, docstring, comments, types and any tests in the file say it should;
+- no logic bugs (off-by-one, wrong operator, wrong condition, wrong return, unhandled case the intent clearly requires).
+Ignore style, formatting, performance and missing features the code never claims to provide.
+Assume imports of other project modules exist and behave as named.
+
+Reply with exactly two lines:
+line 1: YES or NO
+line 2: a one-sentence reason (for NO, name the bug and line)."""
+
+
+def load_key():
+    key = os.environ.get("OPENROUTER_API_KEY")
+    if key:
+        return key.strip()
+    if ENV_FILE.exists():
+        for line in ENV_FILE.read_text().splitlines():
+            m = re.match(r"\s*(?:export\s+)?OPENROUTER_API_KEY\s*=\s*['\"]?([^'\"\s]+)", line)
+            if m:
+                return m.group(1)
+    sys.exit(f"codecheck: OPENROUTER_API_KEY not set and not found in {ENV_FILE}")
+
+
+def ask(key, model, name, code):
+    body = json.dumps({
+        "model": model,
+        "max_tokens": 4096,
+        "temperature": 0,
+        "messages": [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": f"File: {name}\n\n```\n{code}\n```"},
+        ],
+    }).encode()
+    req = urllib.request.Request(API_URL, data=body, headers={
+        "Authorization": f"Bearer {key}",
+        "Content-Type": "application/json",
+        "X-Title": "codecheck",
+    })
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(req, timeout=120) as r:
+                data = json.load(r)
+            break
+        except urllib.error.HTTPError as e:
+            detail = e.read().decode(errors="replace")
+            if e.code in (429, 502, 503) and attempt < 2:
+                time.sleep(2 * (attempt + 1))
+                continue
+            raise RuntimeError(f"HTTP {e.code}: {detail[:300]}")
+    if "choices" not in data:
+        raise RuntimeError(f"bad response: {json.dumps(data)[:300]}")
+    text = (data["choices"][0]["message"].get("content") or "").strip()
+    m = re.search(r"\b(YES|NO)\b", text, re.I)
+    if not m:
+        raise RuntimeError(f"no verdict in reply: {text[:200]!r}")
+    reason = text[m.end():].strip().lstrip(":-.\n ").splitlines()
+    return m.group(1).upper(), (reason[0].strip() if reason else "")
+
+
+def check(path, model, key, use_cache=True):
+    raw = path.read_bytes()
+    if len(raw) > MAX_BYTES:
+        raise RuntimeError(f"{path} is larger than {MAX_BYTES} bytes")
+    code = raw.decode(errors="replace")
+    digest = hashlib.sha256(f"{PROMPT_VERSION}\0{model}\0{path.name}\0".encode() + raw).hexdigest()
+    cached = CACHE_DIR / digest
+    if use_cache and cached.exists():
+        verdict, _, reason = cached.read_text().partition("\n")
+        return verdict, reason
+    verdict, reason = ask(key, model, path.name, code)
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    cached.write_text(f"{verdict}\n{reason}")
+    return verdict, reason
+
+
+def render(verdict, reason, why, stamp=False):
+    line = verdict
+    if why and reason:
+        line += f"  {reason}"
+    if stamp:
+        line = f"{time.strftime('%H:%M:%S')}  {line}"
+    print(line, flush=True)
+
+
+def watch(path, args, key):
+    last = None
+    while True:
+        try:
+            raw = path.read_bytes()
+        except FileNotFoundError:
+            time.sleep(args.interval)
+            continue
+        if raw != last:
+            time.sleep(0.2)  # let editors finish writing
+            if path.read_bytes() != raw:
+                continue
+            last = raw
+            try:
+                render(*check(path, args.model, key, not args.no_cache), args.why, stamp=True)
+            except Exception as e:
+                print(f"{time.strftime('%H:%M:%S')}  ERROR  {e}", file=sys.stderr, flush=True)
+        time.sleep(args.interval)
+
+
+def main():
+    p = argparse.ArgumentParser(description="Ask an LLM if a code file is correct. Prints YES or NO.")
+    p.add_argument("file", type=Path)
+    p.add_argument("-m", "--model", default=DEFAULT_MODEL, help=f"OpenRouter model (default: {DEFAULT_MODEL})")
+    p.add_argument("-w", "--watch", action="store_true", help="re-check every time the file changes")
+    p.add_argument("-i", "--interval", type=float, default=1.0, help="watch poll interval in seconds")
+    p.add_argument("-y", "--why", action="store_true", help="also print a one-line reason")
+    p.add_argument("--no-cache", action="store_true", help="always call the model")
+    args = p.parse_args()
+
+    if not args.file.is_file():
+        sys.exit(f"codecheck: no such file: {args.file}")
+    key = load_key()
+    if args.watch:
+        try:
+            watch(args.file, args, key)
+        except KeyboardInterrupt:
+            return 0
+    try:
+        verdict, reason = check(args.file, args.model, key, not args.no_cache)
+    except Exception as e:
+        print(f"codecheck: {e}", file=sys.stderr)
+        return 2
+    render(verdict, reason, args.why)
+    return 0 if verdict == "YES" else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
