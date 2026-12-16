@@ -12,6 +12,23 @@ codecheck -t 0.8 file.py     # stricter YES threshold (default 0.5)
 codecheck -m google/gemini-decision-2 file.py   # other decision model
 ```
 
+### Specific aspects: `-q`
+
+Ask yes/no questions about specific aspects instead of the general check. Repeatable; all questions go in one
+request. With more than one, each line is labeled. Exit 0 only if every answer is YES, so phrase questions so
+YES is the outcome you want. Add `-c` to also run the general correctness check.
+
+```
+$ codecheck -p lru.py -q "Does get() mark the key as most recently used?" \
+                      -q "Does put() evict the least recently used entry when over capacity?" \
+                      -q "Is the cache thread-safe?"
+YES  0.99  Does get() mark the key as most recently used?
+YES  0.94  Does put() evict the least recently used entry when over capacity?
+NO   0.00  Is the cache thread-safe?
+
+$ codecheck -w lru.py -q "Does get() mark the key as most recently used?"   # live, per-aspect
+```
+
 Key: `$OPENROUTER_API_KEY`, else read from `~/magichour/vl/.env` (override with `CODECHECK_ENV`).
 Default model: `microsoft/microsoft-decision-1.1` (override with `-m` or `CODECHECK_MODEL`).
 Verdicts are cached in `~/.cache/codecheck` by model + file content.
