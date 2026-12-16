@@ -97,6 +97,11 @@ def ask(key, model, name, code, questions):
                 time.sleep(2 * (attempt + 1))
                 continue
             raise RuntimeError(f"HTTP {e.code}: {detail[:300]}")
+        except (urllib.error.URLError, TimeoutError) as e:  # DNS blip, reset, timeout: retry, then give up
+            if attempt < 2:
+                time.sleep(1 + attempt)
+                continue
+            raise RuntimeError(f"network: {getattr(e, 'reason', e)}")
     probs = {}
     for k in questions:
         answer = data.get("answers", {}).get(k, {})
@@ -121,17 +126,25 @@ def check(path, model, key, questions, use_cache=True):
     return probs
 
 
+def paint(text, code):
+    """Wrap text in an ANSI color when stdout is a terminal and NO_COLOR is unset."""
+    if not sys.stdout.isatty() or os.environ.get("NO_COLOR"):
+        return text
+    return f"\033[{code}m{text}\033[0m"
+
+
 def render(probs, questions, args, stamp=False):
     """One YES/NO line per question; the label is shown only when there is more than one."""
     for k, (label, _) in questions.items():
         p = probs[k]
-        line = "YES" if p >= args.threshold else "NO "
+        yes = p >= args.threshold
+        line = paint("YES" if yes else "NO ", "1;32" if yes else "1;31")
         if args.prob:
-            line += f"  {p:.2f}"
+            line += paint(f"  {p:.2f}", "2")
         if len(questions) > 1:
             line += f"  {label}"
         if stamp:
-            line = f"{time.strftime('%H:%M:%S')}  {line}"
+            line = paint(time.strftime("%H:%M:%S"), "2") + "  " + line
         print(line.rstrip(), flush=True)
 
 
@@ -161,7 +174,7 @@ def main():
     p.add_argument("file", type=Path)
     p.add_argument("-m", "--model", default=DEFAULT_MODEL, help=f"OpenRouter decision model (default: {DEFAULT_MODEL})")
     p.add_argument("-w", "--watch", action="store_true", help="re-check every time the file changes")
-    p.add_argument("-i", "--interval", type=float, default=1.0, help="watch poll interval in seconds")
+    p.add_argument("-i", "--interval", type=float, default=0.25, help="watch poll interval in seconds (default 0.25)")
     p.add_argument("-t", "--threshold", type=float, default=0.5, help="probability needed for YES (default 0.5)")
     p.add_argument("-p", "--prob", action="store_true", help="also print the probability of YES")
     p.add_argument("-q", "--question", action="append", default=[], metavar="TEXT",
