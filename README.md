@@ -3,6 +3,16 @@
 Ask an OpenRouter **decision model** (Decisions API, `POST /api/v1/decisions`) whether a single code file is correct.
 Prints `YES` or `NO`.
 
+<p align="center">
+  <a href="media/codecheck-demo.mp4"><img src="media/codecheck-demo.gif" width="100%" alt="tmux: nvim editing obfuscryption's encode.py on the left; codecheck -w answering two yes/no questions on every save top right; a real encrypt/decrypt round trip bottom right. Verdicts flip within a second of each save, and catch a regression."></a>
+</p>
+
+Fixing `encode.py` from [obfuscryption](https://github.com/BeanyZoldyck/obfuscryption) (unmodified at the start) in nvim.
+Top right, `codecheck -w` answers two questions on every save, from the code alone. Bottom right, `demo/roundtrip`
+really encrypts and decrypts a file with it. They agree at every save, including a regression left behind by the IV
+refactor; only codecheck sees that the IV was derived from the password. Each verdict lands 0.8-1.0 s after `:w`.
+[Full-quality mp4](media/codecheck-demo.mp4).
+
 ```
 codecheck file.py            # YES / NO   (exit 0 / 1, 2 on error)
 codecheck -p file.py         # also print the probability, e.g. "NO  0.01"
@@ -46,3 +56,9 @@ leap year, missing LRU touch, syntax error, ...). Threshold 0.5, ~0.35 s per che
 | google/gemini-decision-2 | 22/23 | | $0.00068 |
 | openai/gpt-6-luna-decisions | 22/23 | | $0.00084 |
 - Re-run: `python3 bench/bench.py [models...]`
+
+## Demo
+
+`python3 demo/record.py` drives a real tmux session (nvim, `codecheck -w`, `demo/roundtrip -w`), types the edits,
+and snapshots the panes into `demo/timeline.json`; `python3 demo/render.py demo/timeline.json media/codecheck-demo.mp4`
+renders it. Nothing is mocked: the recording uses a fresh verdict cache, so every verdict is a live API call.
