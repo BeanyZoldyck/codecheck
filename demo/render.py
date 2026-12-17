@@ -14,8 +14,9 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 FPS = 30
-SIZE = 16
-LINE = 21
+SIZE = int(__import__("os").environ.get("DEMO_FONT", 16))
+LINE = round(SIZE * 1.3125)
+WINDOW = "0:obfuscryption*"
 PAD = 18
 FONT_DIR = Path("~/.fonts").expanduser()
 FONTS = {
@@ -192,7 +193,7 @@ def draw_status(d, cols, row, caption, fade):
     label = " codecheck "
     d.rectangle([x0, y, x0 + len(label) * CW, y + LINE - 1], fill=ACCENT)
     d.text((x0, ty), label, font=font(True, False), fill=BG)
-    d.text((x0 + (len(label) + 1) * CW, ty), "0:obfuscryption*", font=font(False, False), fill=MUTED)
+    d.text((x0 + (len(label) + 1) * CW, ty), WINDOW, font=font(False, False), fill=MUTED)
     if caption:
         w = len(caption) * CW
         d.text((x1 - w - CW, ty), caption, font=font(False, False), fill=mix(STATUS_BG, FG, fade))
@@ -271,7 +272,7 @@ class Renderer:
                 p = panes[pid]
                 a = (1 - age / span) ** 1.6
                 x, y = px(p["left"], p["top"] + r)
-                strength = 85 if flipped else 22
+                strength = 110 if flipped else 45
                 od.rectangle([x - 2, y, x + p["w"] * CW, y + LINE - 1], fill=(*(GREEN if ok else RED), round(strength * a)))
         img = Image.alpha_composite(img.convert("RGBA"), overlay).convert("RGB")
         d = ImageDraw.Draw(img)
@@ -285,7 +286,9 @@ class Renderer:
 
 
 def main():
+    global WINDOW
     tl = json.loads(Path(sys.argv[1]).read_text())
+    WINDOW = tl.get("window", WINDOW)
     out = Path(sys.argv[2])
     r = Renderer(tl)
     if out.suffix == ".png":

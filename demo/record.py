@@ -52,6 +52,11 @@ stop = threading.Event()
 titles = {}
 
 
+def lit(text):
+    """send-keys -l argument: tmux treats a lone ';' as a command separator unless written as '\\;'."""
+    return "\\;" if text == ";" else text
+
+
 def tmux(*args, check=True):
     return subprocess.run(["tmux", "-L", SOCK, *args], capture_output=True, text=True, check=check).stdout
 
@@ -93,8 +98,11 @@ def typ(pane, text, cps=34.0):
     while i < len(text):
         n = random.choice((1, 1, 2, 2, 3))
         chunk = text[i:i + n]
+        if ";" in chunk and chunk != ";":  # send ';' on its own so it can be escaped
+            chunk = chunk[:chunk.index(";")] or ";"
+            n = len(chunk)
         t = time.time()
-        tmux("send-keys", "-t", pane, "-l", "--", chunk)
+        tmux("send-keys", "-t", pane, "-l", "--", lit(chunk))
         pause = len(chunk) / cps * random.uniform(0.6, 1.4) + (0.08 if " " in chunk and random.random() < 0.3 else 0)
         time.sleep(max(0, pause - (time.time() - t)))
         i += n
@@ -103,7 +111,7 @@ def typ(pane, text, cps=34.0):
 def normal(pane, seq, gap=0.1):
     """Type a normal-mode command a key at a time (e.g. 'cc', 'j', '3dd')."""
     for ch in seq:
-        tmux("send-keys", "-t", pane, "-l", "--", ch)
+        tmux("send-keys", "-t", pane, "-l", "--", lit(ch))
         time.sleep(gap)
 
 
