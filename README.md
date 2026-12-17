@@ -4,14 +4,18 @@ Ask an OpenRouter **decision model** (Decisions API, `POST /api/v1/decisions`) w
 Prints `YES` or `NO`.
 
 <p align="center">
-  <a href="media/codecheck-demo.mp4"><img src="media/codecheck-demo.gif" width="100%" alt="tmux: nvim editing obfuscryption's encode.py on the left; codecheck -w answering two yes/no questions on every save top right; a real encrypt/decrypt round trip bottom right. Verdicts flip within a second of each save, and catch a regression."></a>
+  <a href="media/lmc-demo.mp4"><img src="media/lmc-demo.gif" width="100%" alt="tmux: nvim on lm.c's model.c at commit b3468f0, codecheck -w asking 'Is forwardProp implemented correctly?' beside it. Four real fixes are made one save at a time; it answers NO, NO, NO, NO, then YES after the last one."></a>
 </p>
 
-Fixing `encode.py` from [obfuscryption](https://github.com/BeanyZoldyck/obfuscryption) (unmodified at the start) in nvim.
-Top right, `codecheck -w` answers two questions on every save, from the code alone. Bottom right, `demo/roundtrip`
-really encrypts and decrypts a file with it. They agree at every save, including a regression left behind by the IV
-refactor; only codecheck sees that the IV was derived from the password. Each verdict lands 0.8-1.0 s after `:w`.
-[Full-quality mp4](media/codecheck-demo.mp4).
+Debugging forward prop in [lm.c](https://github.com/BeanyZoldyck/lm.c): I wanted to know when it was right without
+being handed the fix. `codecheck -w -q "Is forwardProp implemented correctly?"` only ever answers YES or NO. Starting
+from commit `b3468f0`, the four fixes from commit `0d724b2` ("forward prop fix") go in one save at a time. It says NO
+until the last indexing bug is fixed, then YES, about 0.8 s after each `:w`. Every verdict matches a reference forward
+pass: the three intermediate versions give wrong outputs (one corrupts the heap), the last is correct.
+[Full-quality mp4](media/lmc-demo.mp4).
+
+A second demo, [fixing obfuscryption's encode.py](media/codecheck-demo.mp4) ([gif](media/codecheck-demo.gif)), asks
+two questions at once next to a real encrypt/decrypt round trip, and catches a regression left by a refactor.
 
 ```
 codecheck file.py            # YES / NO   (exit 0 / 1, 2 on error)
@@ -59,6 +63,7 @@ leap year, missing LRU touch, syntax error, ...). Threshold 0.5, ~0.35 s per che
 
 ## Demo
 
-`python3 demo/record.py` drives a real tmux session (nvim, `codecheck -w`, `demo/roundtrip -w`), types the edits,
-and snapshots the panes into `demo/timeline.json`; `python3 demo/render.py demo/timeline.json media/codecheck-demo.mp4`
-renders it. Nothing is mocked: the recording uses a fresh verdict cache, so every verdict is a live API call.
+`python3 demo/record_lmc.py` (needs a clone of lm.c at `~/git/lm.c`, or `LMC_REPO`) and `python3 demo/record.py`
+drive a real tmux session (nvim, `codecheck -w`, and for encode.py `demo/roundtrip -w`), type the edits, and snapshot
+the panes into `demo/timeline-lmc.json` / `demo/timeline.json`. `DEMO_FONT=17 python3 demo/render.py
+demo/timeline-lmc.json media/lmc-demo.mp4` renders one. Nothing is mocked: the recording uses a fresh verdict cache, so every verdict is a live API call.
