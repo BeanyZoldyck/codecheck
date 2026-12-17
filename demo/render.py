@@ -39,7 +39,16 @@ ANSI = [
     (86, 95, 118), (255, 137, 157), (185, 240, 123), (255, 199, 119), (141, 176, 255), (199, 167, 255),
     (164, 218, 255), (230, 234, 250),
 ]
-SGR = re.compile(r"\x1b\[([0-9;:]*)m")
+if __import__("os").environ.get("DEMO_THEME") == "gruvbox":  # gruvbox dark, medium contrast
+    BG, FG, MUTED, BORDER = (40, 40, 40), (235, 219, 178), (146, 131, 116), (80, 73, 69)
+    ACCENT, STATUS_BG, GREEN, RED = (250, 189, 47), (50, 48, 47), (184, 187, 38), (251, 73, 52)
+    ANSI = [
+        (40, 40, 40), (204, 36, 29), (152, 151, 26), (215, 153, 33), (69, 133, 136), (177, 98, 134),
+        (104, 157, 106), (168, 153, 132), (146, 131, 116), RED, GREEN, ACCENT, (131, 165, 152),
+        (211, 134, 155), (142, 192, 124), FG,
+    ]
+    ANSI[1], ANSI[2] = RED, GREEN  # bold verdicts use the bright pair
+SGR =re.compile(r"\x1b\[([0-9;:]*)m")
 STAMP = re.compile(r"\d\d:\d\d:\d\d  ")
 FLASH = 1.6  # seconds a new verdict line stays highlighted
 
