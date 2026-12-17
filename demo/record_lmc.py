@@ -28,12 +28,15 @@ set number numberwidth=4 cursorline termguicolors
 set tabstop=2 noexpandtab noautoindent nosmartindent nocindent indentexpr=
 filetype indent off
 set scrolloff=6 nohlsearch incsearch noswapfile shortmess+=IS laststatus=2 noshowcmd ttimeoutlen=0 nowrap
-colorscheme habamax
+set background=dark
+colorscheme retrobox
 hi Normal guibg=NONE ctermbg=NONE
 hi NonText guibg=NONE
 hi EndOfBuffer guibg=NONE
-hi StatusLine guifg=#b4bac8 guibg=#262a34 gui=NONE
-hi StatusLineNC guifg=#7c8394 guibg=#1e2129 gui=NONE
+hi StatusLine guifg=#d5c4a1 guibg=#3c3836 gui=NONE
+hi StatusLineNC guifg=#928374 guibg=#32302f gui=NONE
+hi CursorLine guibg=#32302f
+hi CursorLineNr guibg=#32302f
 set statusline=\ %f%(\ %m%)%=c\ \ %l:%c
 """
 
@@ -58,8 +61,8 @@ def main():
     (stage / "demo.vim").write_text(VIMRC)
     env = {
         "PATH": f"{R.REPO}:/usr/local/bin:/usr/bin:/bin",
-        "PS1": r"\[\e[38;5;244m\]lm.c\[\e[0m\] \[\e[38;5;111m\]$\[\e[0m\] ",
-        "PS2": r"\[\e[38;5;244m\]>\[\e[0m\] ",
+        "PS1": r"\[\e[38;2;146;131;116m\]lm.c\[\e[0m\] \[\e[38;2;250;189;47m\]$\[\e[0m\] ",
+        "PS2": r"\[\e[38;2;146;131;116m\]>\[\e[0m\] ",
         "TERM": "tmux-256color", "COLORTERM": "truecolor", "HISTFILE": "/dev/null",
         "XDG_CACHE_HOME": str(stage.parent / "cache"), "HOME": os.environ["HOME"], "LANG": "C.UTF-8",
     }
@@ -89,7 +92,7 @@ def main():
         R.caption = f"lm.c at commit {START}: forward prop, before \"forward prop fix\""
         time.sleep(1.0)
         t("select-pane", "-t", cc)
-        R.typ(cc, "codecheck -w model.c \\", 60); R.keys(cc, "Enter"); time.sleep(0.15)
+        R.typ(cc, "codecheck -w -p model.c \\", 60); R.keys(cc, "Enter"); time.sleep(0.15)
         R.typ(cc, f'  -q "{Q}"', 70); time.sleep(0.2); R.keys(cc, "Enter")
         R.wait_new(cc, 0, 1)
         R.caption = "the goal: know when it's right without being handed the fix"

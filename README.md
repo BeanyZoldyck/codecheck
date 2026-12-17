@@ -4,11 +4,12 @@ Ask an OpenRouter **decision model** (Decisions API, `POST /api/v1/decisions`) w
 Prints `YES` or `NO`.
 
 <p align="center">
-  <a href="media/lmc-demo.mp4"><img src="media/lmc-demo.gif" width="100%" alt="tmux: nvim on lm.c's model.c at commit b3468f0, codecheck -w asking 'Is forwardProp implemented correctly?' beside it. Four real fixes are made one save at a time; it answers NO, NO, NO, NO, then YES after the last one."></a>
+  <a href="media/lmc-demo.mp4"><img src="media/lmc-demo.gif" width="100%" alt="tmux: nvim on lm.c's model.c at commit b3468f0, codecheck -w -p asking 'Is forwardProp implemented correctly?' beside it. Four real fixes are made one save at a time; it answers NO, NO, NO, NO, then YES after the last one."></a>
 </p>
 
 Debugging forward prop in [lm.c](https://github.com/BeanyZoldyck/lm.c): I wanted to know when it was right without
-being handed the fix. `codecheck -w -q "Is forwardProp implemented correctly?"` only ever answers YES or NO. Starting
+being handed the fix. `codecheck -w -p -q "Is forwardProp implemented correctly?"` only answers YES or NO, and how
+sure it is. Starting
 from commit `b3468f0`, the four fixes from commit `0d724b2` ("forward prop fix") go in one save at a time. It says NO
 until the last indexing bug is fixed, then YES, about 0.8 s after each `:w`. Every verdict matches a reference forward
 pass: the three intermediate versions give wrong outputs (one corrupts the heap), the last is correct.
@@ -65,5 +66,5 @@ leap year, missing LRU touch, syntax error, ...). Threshold 0.5, ~0.35 s per che
 
 `python3 demo/record_lmc.py` (needs a clone of lm.c at `~/git/lm.c`, or `LMC_REPO`) and `python3 demo/record.py`
 drive a real tmux session (nvim, `codecheck -w`, and for encode.py `demo/roundtrip -w`), type the edits, and snapshot
-the panes into `demo/timeline-lmc.json` / `demo/timeline.json`. `DEMO_FONT=17 python3 demo/render.py
+the panes into `demo/timeline-lmc.json` / `demo/timeline.json`. `DEMO_THEME=gruvbox DEMO_FONT=17 python3 demo/render.py
 demo/timeline-lmc.json media/lmc-demo.mp4` renders one. Nothing is mocked: the recording uses a fresh verdict cache, so every verdict is a live API call.
